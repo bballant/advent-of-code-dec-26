@@ -9,6 +9,6 @@
         "strict": true,
         "noEmitOnError": true
     },
-    "include": ["one.ts", "two.ts", "three.1.ts", "three.2.ts"]
+    "include": ["one.ts", "two.ts", "three.1.ts", "three.2.ts", "four.1.ts"]
 
 }
