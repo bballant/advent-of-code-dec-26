@@ -32,27 +32,23 @@ const mkColorPatterns = (testColors: Color[], len: number): Color[][] => {
 const findMinCycle = (barcode: string): string => {
     const colorSet = new Set(Colors);
     const currColors = Array.from(barcode).filter(c => colorSet.has(c));
-    const firstColors = currColors.length === 0 ? new Set(['r']) : new Set(currColors);
-    const restColors = Colors.filter((v) => !firstColors.has(v));
-
-    const doColorLoop = (testColors: Color[], nextColors: Color[], patternLen: number) => {
-        if (patternLen > barcode.length) {
-            console.log(barcode.length, patternLen);
-            throw Error("We've made a mistake")
+    const testColors = Array.from(currColors.length === 0 ? new Set(['r']) : new Set(currColors));
+    const minCycle = Array.from({ length: barcode.length }).reduce<string | null>((acc, _, i) => {
+        if (acc || i >= barcode.length) {
+            return acc;
         }
-        // make every combo of colors given input colors and passed len
-        const colorPatterns: Color[][] = mkColorPatterns(testColors, patternLen);
-        const foundCycle = colorPatterns.find((pattern) => isPatternRepeatable(barcode, pattern));
+        const patterns = mkColorPatterns(testColors, i + 1);
+        const foundCycle = patterns.find(pattern => isPatternRepeatable(barcode, pattern));
         if (foundCycle) {
             return foundCycle.join('');
         }
-        const [nextColor, ...newNextColors] = nextColors;
-        const newTestColors = [...testColors, nextColor];
-        return doColorLoop(newTestColors, newNextColors, patternLen + 1);
-    }
+        return null;
+    }, null);
 
-    const newTestColors = Array.from(firstColors);
-    return doColorLoop(newTestColors, restColors, newTestColors.length);
+    if (!minCycle) {
+        throw Error("Could not find cycle!");
+    }
+    return minCycle;
 }
 
 const loadFile = (mapFile: string): Effect.Effect<string[], Error> =>
@@ -73,12 +69,6 @@ export const testBarcodes: readonly { input: string; expected: number }[] = [
 
 const main = Effect.gen(function* () {
     let failures = 0;
-
-    yield* Console.log(isPatternRepeatable("???", ['r']));
-    yield* Console.log(isPatternRepeatable("rgbrgbrgbr", ['r', 'g', 'b']));
-    yield* Console.log("-------------------------------");
-
-    yield* Console.log(isPatternRepeatable("gyg?r??o", ['g', 'y', 'g', 'x'])); ///gyg?r??o
 
     for (const [index, { input, expected }] of testBarcodes.entries()) {
         const minCycle = findMinCycle(input);
@@ -110,11 +100,12 @@ const main = Effect.gen(function* () {
             console.log(`${acc + minCycle.length}, ${minCycle}`);
             return acc + minCycle.length;
         }, 0)
-
-        //const bigOne = barcodes.join('');
-        //const minCycle = findMinCycle(bigOne);
-        //const totalInstructions = minCycle.length;
         yield* Console.log(`Total instruction: ${totalInstructions}`);
+
+        const bigOne = barcodes.join('');
+        const minCycle = findMinCycle(bigOne);
+        const bigOneInstructions = minCycle.length;
+        yield* Console.log(`Big one instruction: ${bigOneInstructions}`);
     }
 });
 
