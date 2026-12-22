@@ -16,6 +16,15 @@ const Buttons = [
 ] as const;
 type Button = (typeof Buttons)[number];
 
+const TestButtons: Button[] = [
+    "[9]",
+    "[*9]",
+    "[/2]",
+    "[1->9]",
+    "[oct]",
+    "[bksp]",
+];
+
 const Part1Buttons: Button[] = [
     "[1->9]",
     "[5]",
@@ -63,8 +72,6 @@ const runButton = (input: number, button: Button): number => {
 const runProgram = (input: number, program: readonly Button[]): number =>
     program.reduce((acc, button) => runButton(acc, button), input);
 
-const pkey = (program: Button[]): string => program.join("");
-
 const allNextPrograms = (
     buttons: readonly Button[],
     currPrograms: Button[][],
@@ -74,19 +81,19 @@ const allNextPrograms = (
     });
 };
 
-const allGoodPrograms = (buttons: readonly Button[]): Map<string, number> => {
-    const allVals = new Map<string, number>();
+const allGoodValues = (buttons: readonly Button[]): Set<number> => {
+    const pkey = (program: Button[]): string => program.join("");
+
+    const allVals = new Set<number>();
     let currPrograms = buttons.map((b) => [b]);
     while (currPrograms.length > 0) {
         const goodPrograms: Button[][] = [];
         currPrograms.forEach((program) => {
             const currVal = runProgram(0, program);
-            const prevProgram = program.slice(0, -1);
-            const prevVal =
-                prevProgram.length < 1 ? -1 : runProgram(0, prevProgram);
-            if (currVal != prevVal && currVal < 10000) {
-                allVals.set(pkey(program), currVal);
+            if (!allVals.has(currVal) && currVal < 10000) {
+                allVals.add(currVal);
                 goodPrograms.push(program);
+                console.log(`${pkey(program)},  ${currVal}`);
             }
         });
         currPrograms = allNextPrograms(buttons, goodPrograms);
@@ -94,11 +101,8 @@ const allGoodPrograms = (buttons: readonly Button[]): Map<string, number> => {
     return allVals;
 };
 
-const sumAllPossibleNumbers = (buttons: readonly Button[]): number => {
-    const programResultMap = allGoodPrograms(buttons);
-    const allNums = Array.from(programResultMap.values());
-    const uniqueNums = Array.from(new Set(allNums));
-    console.log(`${allNums.length} -- ${uniqueNums.length}`);
+const sumAllGoodNumbers = (buttons: readonly Button[]): number => {
+    const uniqueNums = Array.from(allGoodValues(buttons));
     return uniqueNums.reduce((sum, x) => sum + x, 0);
 };
 
@@ -154,7 +158,7 @@ const main = Effect.gen(function* () {
         `All ${testPrograms.length} program tests passed with ${testTotal} as value.`,
     );
     yield* Console.log(
-        `Sum of all possible numbers is ${sumAllPossibleNumbers(Part1Buttons)}.`,
+        `Sum of all possible numbers is ${sumAllGoodNumbers(Part1Buttons)}.`,
     );
 });
 
