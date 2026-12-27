@@ -2,10 +2,31 @@
 
 import { Console, Effect } from "effect";
 
-const Buttons = ["[9]", "[*9]", "[/2]", "[1->9]", "[oct]", "[bksp]", "[5]", "[/3]", "[0->1]", "[*7]" ] as const;
+const Buttons = [
+    "[9]",
+    "[*9]",
+    "[/2]",
+    "[1->9]",
+    "[oct]",
+    "[bksp]",
+    "[5]",
+    "[/3]",
+    "[0->1]",
+    "[*7]",
+] as const;
 type Button = (typeof Buttons)[number];
 
-const Part1Buttons: Button[] = ["[1->9]", "[5]", "[/3]", "[0->1]", "[oct]", "[9]", "[*7]", "[bksp]", "[*9]"]
+const Part1Buttons: Button[] = [
+    "[1->9]",
+    "[5]",
+    "[/3]",
+    "[0->1]",
+    "[oct]",
+    "[9]",
+    "[*7]",
+    "[bksp]",
+    "[*9]",
+];
 
 const runButton = (input: number, button: Button): number => {
     switch (button) {
@@ -31,7 +52,7 @@ const runButton = (input: number, button: Button): number => {
         }
         case "[oct]": {
             // https://en.wikipedia.org/wiki/Octal
-            const  octStr = input.toString(8);
+            const octStr = input.toString(8);
             return Number(octStr);
         }
         case "[bksp]":
@@ -42,41 +63,65 @@ const runButton = (input: number, button: Button): number => {
 const runProgram = (input: number, program: readonly Button[]): number =>
     program.reduce((acc, button) => runButton(acc, button), input);
 
-const allProgramsOfLength = (buttons: readonly Button[], ofLength: number): Button[][] => {
-    return Array.from({length: ofLength}).reduce<Button[][]>((cool) => {
-        return cool.flatMap(program => buttons.map(b => [...program, b]));
-    }, [[]]);
-}
+const allProgramsOfLength = (
+    buttons: readonly Button[],
+    ofLength: number,
+): Button[][] => {
+    return Array.from({ length: ofLength }).reduce<Button[][]>(
+        (cool) => {
+            return cool.flatMap((program) =>
+                buttons.map((b) => [...program, b]),
+            );
+        },
+        [[]],
+    );
+};
 
-const allProgramsUpTo = (buttons: readonly Button[], upTo: number): Button[][] => {
-    return Array.from({length: upTo}).reduce<Button[][]>((acc, _, i) => {
+const allProgramsUpTo = (
+    buttons: readonly Button[],
+    upTo: number,
+): Button[][] => {
+    return Array.from({ length: upTo }).reduce<Button[][]>((acc, _, i) => {
         return [...acc, ...allProgramsOfLength(buttons, i + 1)];
     }, []);
-}
+};
 
-const allPossibleNumbers = (buttons: readonly Button[], maxPresses: number): Map<string, number> => {
+const allPossibleNumbers = (
+    buttons: readonly Button[],
+    maxPresses: number,
+): Map<string, number> => {
     const allPrograms = allProgramsUpTo(buttons, maxPresses);
     //console.log(allPrograms.slice(0, 20));
-    console.log(`Number of programs found up to ${maxPresses}: ${allPrograms.length}`)
+    console.log(
+        `Number of programs found up to ${maxPresses}: ${allPrograms.length}`,
+    );
     return allPrograms.reduce<Map<string, number>>((acc, program) => {
         return new Map(acc).set(program.join(""), runProgram(0, program));
     }, new Map());
-}
+};
 
-const reverseMap = (input: Map<string, number>): Map<number, string[]> =>  {
-    return Array.from(input.entries()).reduce<Map<number, string[]>>((acc, entry) => {
-        const [k, v] = entry;
-        return acc.get(v)  ? new Map(acc).set(v, [...acc.get(v) ?? [], k]) : new Map(acc).set(v, [k]);
-    }, new Map<number, string[]>());
-}
+const reverseMap = (input: Map<string, number>): Map<number, string[]> => {
+    return Array.from(input.entries()).reduce<Map<number, string[]>>(
+        (acc, entry) => {
+            const [k, v] = entry;
+            return acc.get(v)
+                ? new Map(acc).set(v, [...(acc.get(v) ?? []), k])
+                : new Map(acc).set(v, [k]);
+        },
+        new Map<number, string[]>(),
+    );
+};
 
-const  sumAllPossibleNumbers = (buttons: readonly Button[], maxPresses: number): number => {
-    const programResultMap =allPossibleNumbers(buttons, maxPresses)
+const sumAllPossibleNumbers = (
+    buttons: readonly Button[],
+    maxPresses: number,
+): number => {
+    const programResultMap = allPossibleNumbers(buttons, maxPresses);
     const allNums = Array.from(programResultMap.values());
     const uniqueNums = Array.from(new Set(allNums));
     console.log(`${allNums.length} -- ${uniqueNums.length}`);
     return uniqueNums.reduce((sum, x) => sum + x, 0);
-}
+};
 
 export const testPrograms: readonly {
     program: readonly Button[];
@@ -119,7 +164,6 @@ const main = Effect.gen(function* () {
         } else {
             acc.push(actual);
         }
-
     }
     if (failures > 0) {
         process.exitCode = 1;
@@ -127,8 +171,12 @@ const main = Effect.gen(function* () {
     }
 
     const testTotal = Array.from(new Set(acc)).reduce((sum, x) => sum + x);
-    yield* Console.log(`All ${testPrograms.length} program tests passed with ${testTotal} as value.`);
-    yield* Console.log(`Sum of all possible numbers is ${sumAllPossibleNumbers(Part1Buttons, 3)}.`);
+    yield* Console.log(
+        `All ${testPrograms.length} program tests passed with ${testTotal} as value.`,
+    );
+    yield* Console.log(
+        `Sum of all possible numbers is ${sumAllPossibleNumbers(Part1Buttons, 3)}.`,
+    );
 });
 
 await Effect.runPromise(main);
