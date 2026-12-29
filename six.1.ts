@@ -36,108 +36,109 @@ const printGrid = (grid: number[][]) => {
     }
 };
 
-const loadGraphFile = (
-    graphFile: string,
-): Effect.Effect<Map<number, Set<number>>, Error> =>
+const loadGraphFile = (graphFile: string): Effect.Effect<string, Error> =>
     Effect.tryPromise({
         try: (signal) => readFile(graphFile, { encoding: "utf8", signal }),
         catch: (error) =>
             error instanceof Error ? error : new Error(String(error)),
-    }).pipe(Effect.map(parseGraph));
+    }).pipe(Effect.map((data) => data));
 
 const safeSet = (
     finalGrid: number[][],
     x: number,
     y: number,
     value: number,
-): number[][] => {
-    if (finalGrid[x]) {
-        finalGrid[x][y] = value;
+) => {
+    if (finalGrid[y]) {
+        finalGrid[y][x] = value;
     } else {
-        finalGrid[x] = [];
-        finalGrid[x][y] = value;
+        finalGrid[y] = [];
+        finalGrid[y][x] = value;
     }
-    return finalGrid;
 };
 
 const makeGrid = (graph: Map<number, Set<number>>): number[][] => {
     const nodeSet = new Set(graph.keys());
-    const dim = Math.sqrt(nodeSet.size);
+    const gridDim = Math.sqrt(nodeSet.size);
+    const grid: number[][] = [[]];
+
     const firstCorner = Array.from(nodeSet).find(
         (x) => graph.get(x)?.size == 2,
     );
     if (!firstCorner) {
         throw Error("couldn't find corner");
     }
+    safeSet(grid, 0, 0, firstCorner);
+    nodeSet.delete(firstCorner);
 
     // arbitrarily choose next edge
     const [next] = Array.from(graph.get(firstCorner) ?? []);
-    let finalGrid: number[][] = [[firstCorner]];
-    nodeSet.delete(firstCorner);
-    let curr: number | null = next;
-    let [x, y] = [1, 0];
-    let rowHead: number | null = firstCorner;
-    console.log("rowhead: " + rowHead);
-    while (curr && rowHead) {
-        console.log("saving ", x, y, curr);
-        console.log("finalGrid before:");
-        printGrid(finalGrid);
-        finalGrid = safeSet(finalGrid, x, y, curr);
-        console.log("finalGrid after:");
-        printGrid(finalGrid);
-        nodeSet.delete(curr);
-        // candidates for next
-        const candidates: Set<number> = (
-            graph.get(curr) ?? new Set()
-        ).intersection(nodeSet);
-        const candidateArray = Array.from(candidates);
 
-        if (candidateArray.length < 2 && y + 1 < dim) {
-            const rowHeadConnections: Set<number> = (
-                graph.get(rowHead) ?? new Set()
+    let curr: number = next;
+    let rowHead: number = firstCorner;
+
+    for (let y = 0; y < gridDim; y++) {
+        for (let x = 0; x < gridDim; x++) {
+            if (y == 0 && x == 0) {
+                // skip the very first corner
+                continue;
+            }
+
+            safeSet(grid, x, y, curr);
+            nodeSet.delete(curr);
+
+            if (x + 1 == gridDim) {
+                // at the edge, find curr on next line
+                const rowHeadConnections: Set<number> = (
+                    graph.get(rowHead) ?? new Set()
+                ).intersection(nodeSet);
+
+                // unless bottom edge, when filtering out already placed nodes,
+                // there should only be one unplaced connection
+                const [nextRowHead] = Array.from(rowHeadConnections);
+                if (!nextRowHead) {
+                    continue;
+                }
+                curr = nextRowHead;
+                rowHead = nextRowHead;
+                continue;
+            }
+
+            const nextConnectionSet: Set<number> = (
+                graph.get(curr) ?? new Set()
             ).intersection(nodeSet);
-            const rowHeadConnectionArray = Array.from(rowHeadConnections);
-            console.log(
-                "rowHeadConnectionArray: " + rowHeadConnectionArray.join(),
-            );
-            const [nextRowHead] = rowHeadConnectionArray.sort(
-                (a, b) =>
-                    (graph.get(a) ?? new Set()).intersection(nodeSet).size -
-                    (graph.get(b) ?? new Set()).intersection(nodeSet).size,
-            );
-            curr = nextRowHead && nodeSet.has(nextRowHead) ? nextRowHead : null;
-            console.log("nextRowHead: " + nextRowHead);
+            const nextConnections = Array.from(nextConnectionSet);
 
-            [x, y] = [0, y + 1];
-            rowHead = curr;
-            continue;
+            if (y + 1 == gridDim) {
+                const [nextNode] = nextConnections;
+                if (!nextNode) {
+                    continue;
+                }
+                curr = nextNode;
+                continue;
+            }
+
+            const [cool] = nextConnections.sort((a, b) => {
+                const connectionsA = graph.get(a) ?? new Set();
+                const connectionsB = graph.get(b) ?? new Set();
+                const connectionsPlacedA = connectionsA.difference(nodeSet);
+                const connectionsPlacedB = connectionsB.difference(nodeSet);
+                // get one with most connections place or fewest total connections
+                if (connectionsPlacedA.size != connectionsPlacedB.size) {
+                    // one with most places goes first
+                    return connectionsPlacedB.size - connectionsPlacedA.size;
+                } else {
+                    // one with fewest connections otherwise
+                    return connectionsA.size - connectionsB.size;
+                }
+            });
+            if (!cool) {
+                continue;
+            }
+            curr = cool;
         }
-
-        let nextNodeCandidate: number | null = null;
-        if (finalGrid[x + 1] && finalGrid[x + 1][y - 1]) {
-            const connectedNode = finalGrid[x + 1][y - 1];
-            [nextNodeCandidate] = (graph.get(curr) ?? new Set())
-                .intersection(graph.get(connectedNode) ?? new Set())
-                .intersection(nodeSet);
-        }
-
-        if (!nextNodeCandidate) {
-            const [hasFewestConnections] = candidateArray.sort(
-                (a, b) =>
-                    (graph.get(a) ?? new Set()).intersection(nodeSet).size -
-                    (graph.get(b) ?? new Set()).intersection(nodeSet).size,
-            );
-            nextNodeCandidate = nodeSet.has(hasFewestConnections)
-                ? hasFewestConnections
-                : null;
-        }
-
-        console.log("nextNodeCandidate: " + nextNodeCandidate);
-        curr = nextNodeCandidate;
-        x = x + 1;
     }
-
-    return finalGrid;
+    return grid;
 };
 
 const testGraph = `7-8
@@ -149,6 +150,20 @@ const testGraph = `7-8
 8-3
 `;
 
+const findCoordsOfValue = (
+    grid: number[][],
+    value: number,
+): [number, number] | null => {
+    for (let y = 0; y < grid.length; y++) {
+        for (let x = 0; x < grid[y].length; x++) {
+            if (grid[y][x] === value) {
+                return [x, y];
+            }
+        }
+    }
+    return null;
+};
+
 const main = Effect.gen(function* () {
     const graphMap = parseGraph(testGraph);
 
@@ -159,7 +174,21 @@ const main = Effect.gen(function* () {
     yield* Console.log(`We are ok.`);
 
     const theGrid = makeGrid(graphMap);
-    printGrid(theGrid);
+    const gridDim = theGrid.length;
+
+    console.log(theGrid[Math.floor(gridDim / 2)][Math.floor(gridDim / 2)]);
+
+    const newGraph = yield* loadGraphFile("six.input.txt");
+    const newGraphMap = parseGraph(newGraph);
+    const theNewGrid = makeGrid(newGraphMap);
+    const newGridDim = theNewGrid.length;
+    const midpoint = Math.floor(newGridDim / 2);
+
+    yield* Console.log("The new value is... ", theNewGrid[midpoint][midpoint]);
+
+    const one = findCoordsOfValue(theNewGrid, 1);
+
+    yield* Console.log(one);
 
     const failures = 0;
     if (failures > 0) {
